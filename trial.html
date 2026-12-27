@@ -1870,11 +1870,14 @@ const MAIL_FAILED = '\n⚠ The check is saved, but the alert email could not be 
 // ═══════════════════════════════════════════════
 //  SUBMIT START CHECK
 // ═══════════════════════════════════════════════
-// On a shared computer the check must carry the name of the person who is signed in
+// Another operator is chosen: warn once. A second press sends it, and the record keeps both names
+let askedFor = '';
 function wrongPerson(selectId, alertId) {
   const chosen = document.getElementById(selectId).value.toLowerCase(), me = meName.toLowerCase();
   if (!chosen || chosen === me || !operatorCache.some(o => o.role === 'Operator' && o.raw && o.raw.toLowerCase() === me)) return false;
-  setAlert(alertId, '⚠ ' + meName + ' is signed in, but another operator is chosen. If you are not ' + meName + ', press Sign out at the bottom and sign in with your own name.', 'error');
+  if (askedFor === selectId + chosen) return false;
+  askedFor = selectId + chosen;
+  setAlert(alertId, '⚠ ' + meName + ' is signed in, but the check is for ' + document.getElementById(selectId).value + '. If you send it for this operator, press the button again. If you are not ' + meName + ', press Sign out and sign in with your own name.', 'error');
   return true;
 }
 async function submitStartCheck() {
