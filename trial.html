@@ -1288,13 +1288,6 @@ function buildTaskCards() {
             <div class="field-label">Completed By *</div>
             <input type="text" class="field-input" id="f-by-${i}" placeholder="e.g. Engr Akram Khan">
           </div>
-          <div class="field-group">
-            <div class="field-label">Update Master Hours Counter?</div>
-            <select class="field-select" id="f-upd-${i}">
-              <option value="yes">Yes — update R1 to this reading</option>
-              <option value="no">No — keep current R1 value</option>
-            </select>
-          </div>
           <div class="field-group span2">
             <div class="field-label">Notes / Description of Work *</div>
             <textarea class="field-input full" id="f-notes-${i}" rows="3" placeholder="Describe what was done, condition observed, parts replaced, anything notable..."></textarea>
@@ -1663,7 +1656,6 @@ async function saveCompletion(i, taskName, row) {
   const date  = document.getElementById(`f-date-${i}`).value;
   const by    = document.getElementById(`f-by-${i}`).value.trim();
   const notes = document.getElementById(`f-notes-${i}`).value.trim();
-  const updHrs = document.getElementById(`f-upd-${i}`).value === 'yes';
 
   if (!hrs || !date || !by || !notes) {
     setAlert(`f-alert-${i}`, '⚠ Please fill in all required fields: Hours Counter, Date, Completed By, and Notes.', 'error');
@@ -1690,8 +1682,7 @@ async function saveCompletion(i, taskName, row) {
       completionHrs: hrs,
       completionDate: date,
       completedBy: by,
-      notes,
-      updateHrsCounter: updHrs
+      notes
     };
 
     const json = await Staff.post(scriptUrl, payload);
@@ -1703,7 +1694,6 @@ async function saveCompletion(i, taskName, row) {
       toast(`✓ ${taskName} — service recorded.`, 'success');
       maintData = null; loadedAll = null; maintFullLoaded = false; taskCardsBuilt = false;
       setTimeout(() => { loadMaintData().then(()=>{ buildTaskCards(); loadMaintDash(); }); }, 1500);
-      if (updHrs) document.getElementById('current-hrs-display').textContent = parseFloat(hrs).toLocaleString() + ' hrs';
     } else {
       setAlert(`f-alert-${i}`, '⚠ Error: ' + (json.error||'Unknown error.'), 'error');
     }
@@ -2041,10 +2031,12 @@ async function submitCloseCheck() {
     if (json.success) {
       setAlert('c-submit-alert', '✓ End of Day check submitted successfully.' +
         (json.mailError ? MAIL_FAILED : json.faults && json.faults.length > 0 ? '\n⚠ Fault alert sent for: ' + json.faults.join(', ') + '.' : '') +
+        (!json.hours ? '' : json.hours.result === 'updated' ? '\nHours counter is now ' + Number(json.hours.counter).toLocaleString() + '.' :
+          json.hours.result === 'older' ? '' : '\n⚠ The hours counter was NOT changed. You typed ' + json.hours.typed + ', the counter is ' + json.hours.counter + '. Please read the meter again. If you typed a wrong number, tell Bilal Tariq.') +
         (!json.mailError && payload.incident === 'Yes' ? '\n🚨 Incident alert sent to the SNR Technical Manager.' : ''), 'success');
       btn.textContent = '✓ Submitted';
       toast('✓ End of Day check submitted.', 'success');
-      maintData = null; loadedAll = null; loadDashboard();
+      maintFullLoaded = false; maintData = null; loadedAll = null; loadDashboard();
     } else {
       setAlert('c-submit-alert', '⚠ Error: ' + (json.error||'Unknown error.'), 'error');
       btn.disabled = false; btn.textContent = 'Submit End of Day Check';
