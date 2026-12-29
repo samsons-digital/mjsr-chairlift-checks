@@ -237,6 +237,7 @@
   /* OK / FAULT toggle buttons */
   .check-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid rgba(0,0,0,0.04); gap:10px; }
   .check-row:last-child { border-bottom:none; }
+  .no-answer { outline:2px solid #C0392B; outline-offset:2px; border-radius:6px; }
   .check-row-label { font-family:'DM Mono',monospace; font-size:11px; color:var(--text); flex:1; line-height:1.4; }
   .check-row-label span { font-size:10px; color:var(--text3); }
   .toggle-group { display:flex; gap:6px; flex-shrink:0; }
@@ -494,8 +495,8 @@
         <div class="form-section-title">DS21-DS27 — Mechanical Readings (Driving Station)</div>
         <div class="form-grid three">
           <div class="fld"><label>DS21 Rope Tension Position (cm)</label><input type="number" id="s-ds21" placeholder="e.g. 212"></div>
-          <div class="fld"><label>DS22 Bull Wheel Check</label><select id="s-ds22"><option value="">—</option><option>OK</option><option>FAULT – see comments</option></select></div>
-          <div class="fld"><label>DS23 Chair Passage Check</label><select id="s-ds23"><option value="">—</option><option>OK</option><option>FAULT – see comments</option></select></div>
+          <div class="fld"><label>DS22 Bull Wheel Check <span class="req">*</span></label><select id="s-ds22" onchange="unmark(this.parentNode)"><option value="">—</option><option>OK</option><option>FAULT – see comments</option><option>Not Checked</option></select></div>
+          <div class="fld"><label>DS23 Chair Passage Check <span class="req">*</span></label><select id="s-ds23" onchange="unmark(this.parentNode)"><option value="">—</option><option>OK</option><option>FAULT – see comments</option><option>Not Checked</option></select></div>
           <div class="fld"><label>DS24 Were Any Chairs Moved?</label><select id="s-ds24" onchange="toggleCond('s-ds24b-cond',this.value==='Yes')"><option>No</option><option>Yes</option></select></div>
           <div class="fld"><label>DS25 Gearbox Temperature (°C)</label><input type="number" id="s-ds25" placeholder="e.g. 14" step="0.1"></div>
           <div class="fld"><label>DS26 Brake Pressure</label><input type="number" id="s-ds26" placeholder="e.g. 8.63" step="0.01"></div>
@@ -614,8 +615,8 @@
         <div class="form-section-title">DS21-DS27 — Mechanical Readings at Close</div>
         <div class="form-grid three">
           <div class="fld"><label>DS21 Rope Tension (cm)</label><input type="number" id="c-ds21" placeholder="e.g. 211"></div>
-          <div class="fld"><label>DS22 Bull Wheel Check</label><select id="c-ds22"><option value="">—</option><option>OK</option><option>FAULT – see comments</option></select></div>
-          <div class="fld"><label>DS23 Chair Passage Check</label><select id="c-ds23"><option value="">—</option><option>OK</option><option>FAULT – see comments</option></select></div>
+          <div class="fld"><label>DS22 Bull Wheel Check <span class="req">*</span></label><select id="c-ds22" onchange="unmark(this.parentNode)"><option value="">—</option><option>OK</option><option>FAULT – see comments</option><option>Not Checked</option></select></div>
+          <div class="fld"><label>DS23 Chair Passage Check <span class="req">*</span></label><select id="c-ds23" onchange="unmark(this.parentNode)"><option value="">—</option><option>OK</option><option>FAULT – see comments</option><option>Not Checked</option></select></div>
           <div class="fld"><label>DS24 Were Any Chairs Moved?</label><select id="c-ds24" onchange="toggleCond('c-ds24b-cond',this.value==='Yes')"><option>No</option><option>Yes</option></select></div>
           <div class="fld"><label>DS25 Gearbox Temperature (°C)</label><input type="number" id="c-ds25" step="0.1" placeholder="e.g. 33"></div>
           <div class="fld"><label>DS26 Brake Pressure</label><input type="number" id="c-ds26" step="0.01" placeholder="e.g. 8.22"></div>
@@ -1765,7 +1766,7 @@ function buildCheckRows(containerId, checks, prefix) {
   const wrap = document.getElementById(containerId);
   if (!wrap) return;
   wrap.innerHTML = checks.map(c => `
-    <div class="check-row">
+    <div class="check-row" id="row-${prefix}-${c.id}">
       <div class="check-row-label"><span>${c.code} —</span> ${c.label}</div>
       <div class="toggle-group">
         <button class="tog ok" onclick="setCheck('${prefix}','${c.id}','OK',this)">OK</button>
@@ -1780,8 +1781,31 @@ function setCheck(prefix, id, val, btn) {
   const group = btn.closest('.toggle-group');
   group.querySelectorAll('.tog').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
+  unmark(btn.closest('.check-row'));
 }
 function getCheck(prefix, id) { return checkValues[prefix+'_'+id] || ''; }
+
+// Every safety item needs an answer. Not Checked needs a reason in the comments box of that station.
+function unmark(el) { if (el) el.classList.remove('no-answer'); }
+function safetyGap(p, alertId) {
+  const item = c => /^ds2[23]$/.test(c.id) ? { c, v: document.getElementById(p + '-' + c.id).value, el: document.getElementById(p + '-' + c.id).parentNode }
+                                           : { c, v: getCheck(p, c.id), el: document.getElementById('row-' + p + '-' + c.id) };
+  const ds = [...DS_CHECKS, { id:'ds22', code:'DS22' }, { id:'ds23', code:'DS23' }].map(item), rs = RS_CHECKS.map(item);
+  const empty = [...ds, ...rs].filter(i => !i.v);
+  [...ds, ...rs].forEach(i => i.el.classList.toggle('no-answer', !i.v));
+  if (empty.length) {
+    setAlert(alertId, '⚠ Not sent yet. Please answer these safety items (marked in red): ' + empty.map(i => i.c.code).join(', ') + '.', 'error');
+    return true;
+  }
+  for (const [list, box, name] of [[ds, p + '-dscomments', 'Driving Station'], [rs, p + '-rscomments', 'Return Station']]) {
+    const nc = list.filter(i => i.v === 'Not Checked');
+    if (nc.length && !document.getElementById(box).value.trim()) {
+      setAlert(alertId, '⚠ Not sent yet. You chose Not Checked for ' + nc.map(i => i.c.code).join(', ') + '. Please write the reason in the ' + name + ' comments.', 'error');
+      return true;
+    }
+  }
+  return false;
+}
 
 function toggleCond(id, show) {
   const el = document.getElementById(id);
@@ -1883,6 +1907,7 @@ async function submitStartCheck() {
     setAlert('s-submit-alert', '⚠ Please fill in all required fields: Operator, Engineer, STM, Date, and Hours Counter.', 'error');
     return;
   }
+  if (safetyGap('s', 's-submit-alert')) return;
 
   btn.disabled = true;
   btn.textContent = 'Submitting...';
@@ -1965,6 +1990,7 @@ async function submitCloseCheck() {
     setAlert('c-submit-alert', '⚠ Please fill in all required fields.', 'error');
     return;
   }
+  if (safetyGap('c', 'c-submit-alert')) return;
 
   btn.disabled = true; btn.textContent = 'Submitting...';
   setAlert('c-submit-alert', '', 'success');
