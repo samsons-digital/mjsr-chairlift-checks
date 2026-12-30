@@ -2120,9 +2120,19 @@ buildCheckRows('start-rs-checks', RS_CHECKS, 's');
 buildCheckRows('close-ds-checks', DS_CHECKS, 'c');
 buildCheckRows('close-rs-checks', RS_CHECKS, 'c');
 initFormDates();
+// View only: the saving parts are hidden here, and the script refuses every save too.
+function viewOnly(hide) {
+  const s = document.createElement('style'); s.textContent = hide + '{display:none!important}'; document.head.appendChild(s);
+  const d = document.createElement('div'); d.id = 'view-note'; d.textContent = 'You can see everything here. To change something, please ask Ghazan.';
+  d.style.cssText = 'padding:9px 14px;font:14px system-ui,sans-serif;color:#12263f;background:#e6f4f1;text-align:center'; document.body.prepend(d);
+}
 if (!window.Staff) document.getElementById('recent-wrap').innerHTML = '<div class="err-msg">The sign-in did not load. Please refresh the page.</div>';
 else Staff.ready('mjsr-chairlift-checks').then(me => {
   isManager = me.level === 'manager'; meName = me.name || '';
+  if (me.level === 'view') {   // the log of all checks can be read
+    viewOnly(`[onclick*="'startcheck'"],[onclick*="'closecheck'"],.action-row,.amend-header,.hours-form,#task-grid,.section-label:has(+ #task-grid),.op-manager .form-grid,[onclick="addOperator()"],.op-del`);
+    const b = document.querySelector(`.tab-btn[onclick="switchTab('amendment')"]`); b.classList.remove('manager-only'); b.textContent = '📋 Records'; b.addEventListener('click', openPanel);
+  }
   document.body.classList.toggle('is-manager', isManager);
   loadOperators();
   loadDashboard();
